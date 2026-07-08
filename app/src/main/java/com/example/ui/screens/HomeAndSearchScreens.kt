@@ -77,15 +77,23 @@ fun HomeScreen(
                     // Demo Account Quick Swapping Toggle Badge
                     TextButton(
                         onClick = {
-                            val nextNum = if (currentUser?.mobileNumber == "+91 9999999999") "+91 8888888888" else "+91 9999999999"
-                            viewModel.switchAccountForDemo(nextNum)
+                            viewModel.toggleDemoMode()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (currentUser?.mobileNumber == "+91 9999999999") "Switched: Owner" else "Switched: Sender",
+                            text = when (currentUser?.userId) {
+                                "simulated_driver" -> "Switched: Simulator"
+                                "owner_demo" -> "Demo: Owner"
+                                "sender_demo" -> "Demo: Sender"
+                                else -> {
+                                    if (currentUser?.mobileNumber == "+91 9999999999") "Demo: Owner"
+                                    else if (currentUser?.mobileNumber == "+91 8888888888") "Demo: Sender"
+                                    else "Active: My Profile"
+                                }
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -153,11 +161,18 @@ fun HomeScreen(
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                                     )
                                     Text(
-                                        text = currentUser?.mobileNumber ?: "Guest Driver",
+                                        text = if (currentUser?.fullName?.isNotBlank() == true) currentUser?.fullName!! else (currentUser?.mobileNumber ?: "Guest Driver"),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
+                                    if (currentUser?.fullName?.isNotBlank() == true) {
+                                        Text(
+                                            text = currentUser?.mobileNumber ?: "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
                                 }
                                 Box(
                                     modifier = Modifier
@@ -165,8 +180,17 @@ fun HomeScreen(
                                         .background(Color.White.copy(alpha = 0.5f), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    val initials = if (currentUser?.fullName?.isNotBlank() == true) {
+                                        currentUser?.fullName!!.split(" ").mapNotNull { it.firstOrNull()?.uppercaseChar() }.take(2).joinToString("")
+                                    } else if (currentUser?.mobileNumber == "+91 9999999999") {
+                                        "OW"
+                                    } else if (currentUser?.mobileNumber == "+91 8888888888") {
+                                        "SE"
+                                    } else {
+                                        "DR"
+                                    }
                                     Text(
-                                        text = if (currentUser?.mobileNumber == "+91 9999999999") "OW" else "SE",
+                                        text = initials,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontSize = 12.sp

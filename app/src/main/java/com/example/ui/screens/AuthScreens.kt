@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -342,6 +343,20 @@ data class OnboardingItem(
     val color: Color
 )
 
+data class CountryInfo(val name: String, val code: String, val flag: String)
+
+val nearbyCountries = listOf(
+    CountryInfo("India", "+91", "🇮🇳"),
+    CountryInfo("Nepal", "+977", "🇳🇵"),
+    CountryInfo("Bangladesh", "+880", "🇧🇩"),
+    CountryInfo("Sri Lanka", "+94", "🇱🇰"),
+    CountryInfo("Maldives", "+960", "🇲🇻"),
+    CountryInfo("Bhutan", "+975", "🇧🇹"),
+    CountryInfo("Pakistan", "+92", "🇵🇰"),
+    CountryInfo("Myanmar", "+95", "🇲🇲"),
+    CountryInfo("Afghanistan", "+93", "🇦🇫")
+)
+
 // --- OTP LOGIN SCREEN ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -357,6 +372,7 @@ fun OtpLoginScreen(
     val isSignUpMode by viewModel.isSignUpMode.collectAsState()
     val authState by viewModel.authState.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
+    val countryCode by viewModel.loginCountryCode.collectAsState()
 
     var showOtpEntry by remember { mutableStateOf(false) }
 
@@ -456,7 +472,7 @@ fun OtpLoginScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = if (showOtpEntry) {
-                        "Enter the 6-digit verification code sent to +91 $mobileNumber. (Simulated SMS shown above!)"
+                        "Enter the 6-digit verification code sent to $countryCode $mobileNumber. (Simulated SMS shown above!)"
                     } else if (isSignUpMode) {
                         "Provide your details below to create a verified driver account."
                     } else {
@@ -535,20 +551,81 @@ fun OtpLoginScreen(
                         )
                     }
 
-                    // Mobile Number Entry
-                    OutlinedTextField(
-                        value = mobileNumber,
-                        onValueChange = { if (it.length <= 10) viewModel.setMobile(it) },
-                        label = { Text("Mobile Number") },
-                        prefix = { Text("+91 ") },
-                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    // Mobile Number Entry with Country Selector Dropdown
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("login_mobile_input"),
-                        shape = RoundedCornerShape(16.dp),
-                        singleLine = true
-                    )
+                            .padding(bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        var dropdownExpanded by remember { mutableStateOf(false) }
+                        
+                        Box(
+                            modifier = Modifier
+                                .height(56.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .clickable { dropdownExpanded = true }
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val currentCountry = nearbyCountries.find { it.code == countryCode } ?: nearbyCountries[0]
+                                Text(
+                                    text = "${currentCountry.flag} ${currentCountry.code}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = "Select Country Code"
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = dropdownExpanded,
+                                onDismissRequest = { dropdownExpanded = false }
+                            ) {
+                                nearbyCountries.forEach { country ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                                            ) {
+                                                Text(text = country.flag, style = MaterialTheme.typography.titleMedium)
+                                                Text(text = country.name, fontWeight = FontWeight.Medium)
+                                                Spacer(modifier = Modifier.weight(1f))
+                                                Text(text = country.code, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                            }
+                                        },
+                                        onClick = {
+                                            viewModel.loginCountryCode.value = country.code
+                                            dropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = mobileNumber,
+                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 10) viewModel.setMobile(it) },
+                            label = { Text("Mobile Number") },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("login_mobile_input"),
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true
+                        )
+                    }
                 } else {
                     // OTP Entry
                     OutlinedTextField(

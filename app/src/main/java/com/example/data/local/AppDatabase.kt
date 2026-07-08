@@ -15,7 +15,7 @@ import com.example.data.model.*
         NotificationEntity::class,
         SessionEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

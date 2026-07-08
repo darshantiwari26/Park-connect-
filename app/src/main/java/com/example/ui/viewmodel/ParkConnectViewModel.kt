@@ -38,6 +38,7 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // --- Auth Screen States ---
+    val loginCountryCode = MutableStateFlow("+91")
     val loginMobile = MutableStateFlow("")
     val loginOtp = MutableStateFlow("")
     val regName = MutableStateFlow("")
@@ -133,14 +134,16 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
                 return
             }
         }
-        if (loginMobile.value.isBlank() || loginMobile.value.length < 10) {
-            authState.value = UiState.Error("Please enter a valid 10-digit mobile number")
+        val length = loginMobile.value.length
+        if (loginMobile.value.isBlank() || length !in 7..10) {
+            authState.value = UiState.Error("Please enter a valid mobile number (7 to 10 digits)")
             return
         }
         viewModelScope.launch {
             authState.value = UiState.Loading
             try {
-                val otp = repository.sendOtp(loginMobile.value)
+                val fullMobile = "${loginCountryCode.value} ${loginMobile.value}"
+                val otp = repository.sendOtp(fullMobile)
                 authState.value = UiState.Success(otp)
             } catch (e: Exception) {
                 authState.value = UiState.Error(e.localizedMessage ?: "Failed to send code")
@@ -155,8 +158,9 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             authState.value = UiState.Loading
             try {
+                val fullMobile = "${loginCountryCode.value} ${loginMobile.value}"
                 val success = repository.verifyOtp(
-                    mobileNumber = loginMobile.value,
+                    mobileNumber = fullMobile,
                     enteredOtp = loginOtp.value,
                     expectedOtp = expectedOtp,
                     fullName = if (isSignUpMode.value) regName.value else "",
@@ -367,10 +371,89 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
                 repository.db.dao().insertUser(targetUser)
             }
             
+            val currentSession = repository.db.dao().getSession()
+            val primaryId = currentSession?.primaryUserId
+            
             // Switch session
-            repository.db.dao().insertSession(SessionEntity(activeUserId = targetUser.userId, mockOtpSent = null))
+            repository.db.dao().insertSession(
+                SessionEntity(
+                    activeUserId = targetUser.userId,
+                    primaryUserId = primaryId,
+                    mockOtpSent = null
+                )
+            )
             
             // Reset state
+            resetAuthState()
+            resetSearch()
+        }
+    }
+
+    fun toggleDemoMode() {
+        viewModelScope.launch {
+            val session = repository.db.dao().getSession()
+            val primaryId = session?.primaryUserId
+            
+            if (primaryId != null) {
+                // If we are currently logged in as the primary user, switch to the simulated driver (sender)
+                if (session.activeUserId == primaryId) {
+                    val simMobile = "+91 9999999999"
+                    var simUser = repository.db.dao().getUserByMobile(simMobile)
+                    if (simUser == null) {
+                        simUser = UserEntity(
+                            userId = "simulated_driver",
+                            mobileNumber = simMobile,
+                            fullName = "Simulated Driver",
+                            email = "sim@parkconnect.com",
+                            createdAt = System.currentTimeMillis()
+                        )
+                        repository.db.dao().insertUser(simUser)
+                    }
+                    repository.db.dao().insertSession(
+                        SessionEntity(
+                            activeUserId = simUser.userId,
+                            primaryUserId = primaryId,
+                            mockOtpSent = null
+                        )
+                    )
+                } else {
+                    // Switch back to the primary user
+                    repository.db.dao().insertSession(
+                        SessionEntity(
+                            activeUserId = primaryId,
+                            primaryUserId = primaryId,
+                            mockOtpSent = null
+                        )
+                    )
+                }
+            } else {
+                // Fallback if no primary user is logged in yet: switch between the two default demo numbers
+                val currentActive = session?.activeUserId
+                val ownerNum = "+91 9999999999"
+                val senderNum = "+91 8888888888"
+                
+                val currentActiveUser = currentActive?.let { repository.db.dao().getUserById(it) }
+                val targetMobile = if (currentActiveUser?.mobileNumber == ownerNum) senderNum else ownerNum
+                
+                var targetUser = repository.db.dao().getUserByMobile(targetMobile)
+                if (targetUser == null) {
+                    targetUser = UserEntity(
+                        userId = if (targetMobile == ownerNum) "owner_demo" else "sender_demo",
+                        mobileNumber = targetMobile,
+                        fullName = if (targetMobile == ownerNum) "Demo Owner" else "Demo Sender",
+                        email = if (targetMobile == ownerNum) "owner@demo.com" else "sender@demo.com",
+                        createdAt = System.currentTimeMillis()
+                    )
+                    repository.db.dao().insertUser(targetUser)
+                }
+                repository.db.dao().insertSession(
+                    SessionEntity(
+                        activeUserId = targetUser.userId,
+                        primaryUserId = null,
+                        mockOtpSent = null
+                    )
+                )
+            }
             resetAuthState()
             resetSearch()
         }

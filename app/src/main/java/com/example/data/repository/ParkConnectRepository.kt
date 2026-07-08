@@ -113,14 +113,14 @@ class ParkConnectRepository(private val context: Context) {
             }
             
             // Log in the user
-            dao.insertSession(SessionEntity(activeUserId = user.userId, mockOtpSent = null))
+            dao.insertSession(SessionEntity(activeUserId = user.userId, primaryUserId = user.userId, mockOtpSent = null))
             return@withContext true
         }
         return@withContext false
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
-        dao.insertSession(SessionEntity(activeUserId = null, mockOtpSent = null))
+        dao.insertSession(SessionEntity(activeUserId = null, primaryUserId = null, mockOtpSent = null))
     }
 
     // --- Users ---
@@ -218,6 +218,10 @@ class ParkConnectRepository(private val context: Context) {
             createdAt = System.currentTimeMillis()
         )
         dao.insertRequest(request)
+
+        if (issueCategory.equals("Emergency", ignoreCase = true)) {
+            triggerEmergencyVibration()
+        }
 
         // Add initial message to the chat room
         val firstMessage = ChatMessageEntity(
@@ -428,6 +432,23 @@ class ParkConnectRepository(private val context: Context) {
         return bitmap
     }
 
+    private fun triggerEmergencyVibration() {
+        try {
+            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            if (vibrator != null && vibrator.hasVibrator()) {
+                val pattern = longArrayOf(0, 400, 200, 400, 200, 400) // Distinct triple pulse
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(pattern, -1)
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     private fun showLocalNotification(id: Int, title: String, body: String) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
@@ -437,5 +458,9 @@ class ParkConnectRepository(private val context: Context) {
             .setAutoCancel(true)
             .build()
         notificationManager.notify(id, notification)
+
+        if (title.contains("Emergency", ignoreCase = true) || body.contains("Emergency", ignoreCase = true)) {
+            triggerEmergencyVibration()
+        }
     }
 }

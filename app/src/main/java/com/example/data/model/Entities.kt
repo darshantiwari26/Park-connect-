@@ -67,5 +67,6 @@ data class NotificationEntity(
 data class SessionEntity(
     @PrimaryKey val sessionId: String = "current_session",
     val activeUserId: String?,
+    val primaryUserId: String? = null,
     val mockOtpSent: String? = null
 )
