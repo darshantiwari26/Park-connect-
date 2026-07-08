@@ -40,6 +40,9 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
     // --- Auth Screen States ---
     val loginMobile = MutableStateFlow("")
     val loginOtp = MutableStateFlow("")
+    val regName = MutableStateFlow("")
+    val regEmail = MutableStateFlow("")
+    val isSignUpMode = MutableStateFlow(false)
     val authState = MutableStateFlow<UiState<String>>(UiState.Idle) // Success holds the sent OTP
 
     // --- My Vehicles Flow ---
@@ -120,6 +123,16 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun sendVerificationCode() {
+        if (isSignUpMode.value) {
+            if (regName.value.isBlank()) {
+                authState.value = UiState.Error("Please enter your Full Name")
+                return
+            }
+            if (regEmail.value.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(regEmail.value).matches()) {
+                authState.value = UiState.Error("Please enter a valid email address")
+                return
+            }
+        }
         if (loginMobile.value.isBlank() || loginMobile.value.length < 10) {
             authState.value = UiState.Error("Please enter a valid 10-digit mobile number")
             return
@@ -142,12 +155,21 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             authState.value = UiState.Loading
             try {
-                val success = repository.verifyOtp(loginMobile.value, loginOtp.value, expectedOtp)
+                val success = repository.verifyOtp(
+                    mobileNumber = loginMobile.value,
+                    enteredOtp = loginOtp.value,
+                    expectedOtp = expectedOtp,
+                    fullName = if (isSignUpMode.value) regName.value else "",
+                    email = if (isSignUpMode.value) regEmail.value else ""
+                )
                 if (success) {
                     authState.value = UiState.Idle
                     // Clear inputs
                     loginMobile.value = ""
                     loginOtp.value = ""
+                    regName.value = ""
+                    regEmail.value = ""
+                    isSignUpMode.value = false
                 } else {
                     authState.value = UiState.Error("Invalid verification code. Try again.")
                 }
@@ -299,6 +321,17 @@ class ParkConnectViewModel(application: Application) : AndroidViewModel(applicat
                 text = text
             )
             chatMessageText.value = ""
+        }
+    }
+
+    fun sendSimulatedMessage(chatId: String, senderId: String, senderType: String, text: String) {
+        viewModelScope.launch {
+            repository.sendMessage(
+                chatId = chatId,
+                senderId = senderId,
+                senderType = senderType,
+                text = text
+            )
         }
     }
 

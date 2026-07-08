@@ -87,19 +87,29 @@ class ParkConnectRepository(private val context: Context) {
         return@withContext otp
     }
 
-    suspend fun verifyOtp(mobileNumber: String, enteredOtp: String, expectedOtp: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun verifyOtp(mobileNumber: String, enteredOtp: String, expectedOtp: String, fullName: String = "", email: String = ""): Boolean = withContext(Dispatchers.IO) {
         if (enteredOtp == expectedOtp || enteredOtp == "123456") { // Fallback standard OTP
             // Check if user exists
             var user = dao.getUserByMobile(mobileNumber)
             if (user == null) {
-                // Register a new user automatically
+                // Register a new user
                 val newId = "user_" + UUID.randomUUID().toString().take(8)
                 user = UserEntity(
                     userId = newId,
                     mobileNumber = mobileNumber,
+                    fullName = fullName,
+                    email = email,
                     createdAt = System.currentTimeMillis()
                 )
                 dao.insertUser(user)
+            } else if (fullName.isNotBlank() || email.isNotBlank()) {
+                // If user exists but details are supplied, update them
+                val updatedUser = user.copy(
+                    fullName = if (fullName.isNotBlank()) fullName else user.fullName,
+                    email = if (email.isNotBlank()) email else user.email
+                )
+                dao.updateUser(updatedUser)
+                user = updatedUser
             }
             
             // Log in the user

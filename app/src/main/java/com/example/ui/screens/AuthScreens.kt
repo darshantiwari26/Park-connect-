@@ -2,9 +2,12 @@ package com.example.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -349,6 +352,9 @@ fun OtpLoginScreen(
 ) {
     val mobileNumber by viewModel.loginMobile.collectAsState()
     val otpCode by viewModel.loginOtp.collectAsState()
+    val regName by viewModel.regName.collectAsState()
+    val regEmail by viewModel.regEmail.collectAsState()
+    val isSignUpMode by viewModel.isSignUpMode.collectAsState()
     val authState by viewModel.authState.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
 
@@ -371,7 +377,7 @@ fun OtpLoginScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Secure Login") },
+                title = { Text(if (isSignUpMode) "Create Account" else "Secure Login", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
@@ -384,30 +390,151 @@ fun OtpLoginScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(24.dp)
-                .windowInsetsPadding(WindowInsets.navigationBars),
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
+                // SMS Simulator Banner
+                if (showOtpEntry && authState is UiState.Success<String>) {
+                    val sentOtp = (authState as UiState.Success<String>).data
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Phone,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "SMS Simulator (Incoming)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Verification code for ParkConnect is $sentOtp. Do not share it with anyone.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Header Texts
                 Text(
-                    text = if (!showOtpEntry) "Enter Mobile Number" else "Verify Your Mobile",
-                    style = MaterialTheme.typography.displaySmall,
+                    text = if (showOtpEntry) "Verify Your Mobile" else if (isSignUpMode) "Register Driver Profile" else "Welcome Back",
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = if (!showOtpEntry) {
-                        "We will send you a one-time SMS verification code. No password required."
+                    text = if (showOtpEntry) {
+                        "Enter the 6-digit verification code sent to +91 $mobileNumber. (Simulated SMS shown above!)"
+                    } else if (isSignUpMode) {
+                        "Provide your details below to create a verified driver account."
                     } else {
-                        "Enter the 6-digit verification code sent to +91 $mobileNumber. (Simulated SMS notification will appear in system tray!)"
+                        "Log in to connect with other drivers and secure your vehicles."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                 )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Mode Selector Switch (only visible before sending OTP)
+                if (!showOtpEntry) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 24.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(false, true).forEach { mode ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .background(
+                                        color = if (isSignUpMode == mode) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable {
+                                        viewModel.isSignUpMode.value = mode
+                                        viewModel.resetAuthState()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (mode) "Register" else "Log In",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSignUpMode == mode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (!showOtpEntry) {
+                    if (isSignUpMode) {
+                        // Registration Mode extra fields
+                        OutlinedTextField(
+                            value = regName,
+                            onValueChange = { viewModel.regName.value = it },
+                            label = { Text("Full Name") },
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp)
+                                .testTag("register_name_input"),
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
+                            value = regEmail,
+                            onValueChange = { viewModel.regEmail.value = it },
+                            label = { Text("Email Address") },
+                            leadingIcon = { Icon(Icons.Default.MailOutline, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp)
+                                .testTag("register_email_input"),
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true
+                        )
+                    }
+
                     // Mobile Number Entry
                     OutlinedTextField(
                         value = mobileNumber,
@@ -459,6 +586,8 @@ fun OtpLoginScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(32.dp))
+
             Column(modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
@@ -480,7 +609,7 @@ fun OtpLoginScreen(
                     enabled = authState !is UiState.Loading
                 ) {
                     Text(
-                        text = if (!showOtpEntry) "Send Verification Code" else "Verify & Login",
+                        text = if (!showOtpEntry) "Send Verification Code" else "Verify & Continue",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -494,7 +623,7 @@ fun OtpLoginScreen(
                             .padding(top = 8.dp)
                     ) {
                         Text(
-                            text = "Change Mobile Number",
+                            text = "Change Registration Info",
                             color = MaterialTheme.colorScheme.primary
                         )
                     }

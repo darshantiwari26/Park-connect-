@@ -107,10 +107,17 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         Text(
-                            text = currentUser?.mobileNumber ?: "+91 9999999999",
+                            text = if (currentUser?.fullName?.isNotBlank() == true) currentUser?.fullName!! else "Verified Driver",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (currentUser?.mobileNumber?.startsWith("+") == true) currentUser?.mobileNumber!! else "+91 ${currentUser?.mobileNumber ?: "9999999999"}" + if (currentUser?.email?.isNotBlank() == true) " • ${currentUser?.email}" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Driver ID: ${currentUser?.userId ?: "user_abc123"}",
                             style = MaterialTheme.typography.bodySmall,

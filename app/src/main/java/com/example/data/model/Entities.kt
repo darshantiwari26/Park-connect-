@@ -7,6 +7,8 @@ import androidx.room.PrimaryKey
 data class UserEntity(
     @PrimaryKey val userId: String,
     val mobileNumber: String,
+    val fullName: String = "",
+    val email: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val isPushEnabled: Boolean = true,
     val isSoundEnabled: Boolean = true,

@@ -54,6 +54,8 @@ fun AnonymousChatScreen(
     var showAbuseDialog by remember { mutableStateOf(false) }
     var isCounterpartTyping by remember { mutableStateOf(false) }
 
+    var lastRepliedMessageId by remember { mutableStateOf("") }
+
     // Scroll to bottom on new messages
     LaunchedEffect(messages.size, isCounterpartTyping) {
         if (messages.isNotEmpty()) {
@@ -65,7 +67,13 @@ fun AnonymousChatScreen(
     // If the user sends a message, simulate a response from the other party after 2 seconds!
     LaunchedEffect(messages.size) {
         val lastMessage = messages.lastOrNull()
-        if (lastMessage != null && lastMessage.senderId == currentUser?.userId) {
+        if (lastMessage != null && 
+            lastMessage.senderId == currentUser?.userId && 
+            lastMessage.messageId != lastRepliedMessageId
+        ) {
+            // Update lastRepliedMessageId immediately to prevent duplicate triggers
+            lastRepliedMessageId = lastMessage.messageId
+
             // Trigger typing simulator
             delay(1200)
             isCounterpartTyping = true
@@ -94,13 +102,12 @@ fun AnonymousChatScreen(
             } else null
             
             if (currentReq != null && senderId != null && currentReq.status == "OPEN") {
-                coroutineScope.launch {
-                    viewModel.openChatRoom(currentReq.requestId) // Sync
-                    // Directly push simulated answer
-                    viewModel.chatMessageText.value = replyText
-                    // Send
-                    viewModel.sendChatMessage()
-                }
+                viewModel.sendSimulatedMessage(
+                    chatId = currentReq.requestId,
+                    senderId = senderId,
+                    senderType = senderType,
+                    text = replyText
+                )
             }
         }
     }
