@@ -1,0 +1,6 @@
+{
+  "name": "ParkConnect",
+  "description": "An anonymous and secure communication platform for vehicle owners and people affected by improper parking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
